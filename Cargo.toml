@@ -1,0 +1,16 @@
+[package]
+name = "keytree"
+version = "1.0.0"
+edition = "2021"
+description = "Find files by keyword on a (network) drive, show them as a tree, export the paths."
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+ignore = "0.4"
+chrono = "0.4"
+csv = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

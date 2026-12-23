@@ -1,0 +1,56 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Unit tests
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          mkdir -p demo/Finance/2024 demo/HR/Contracts demo/Empty
+          touch demo/Finance/2024/Invoice_Jan.pdf demo/Finance/2024/budget.xlsx \
+                demo/HR/Contracts/contract_x.docx demo/HR/notes.txt
+          ./target/release/keytree demo invoice contract --out out
+          test "$(wc -l < out/matches.txt)" -eq 2
+          cat out/matches.csv
+
+      - name: Package exe
+        if: runner.os == 'Windows'
+        shell: bash
+        run: cp target/release/keytree.exe KeyTree.exe
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: KeyTree-windows
+          path: KeyTree.exe
+
+      - name: Publish release
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" KeyTree.exe --title "KeyTree $GITHUB_REF_NAME" --generate-notes
